@@ -39,7 +39,7 @@ repositories {
 
 dependencies {
     // mcphone 的 App SPI 只在编译期需要;运行时由玩家环境提供
-    compileOnly files('libs/mcphone-1.8.20.jar')
+    compileOnly files('libs/mcphone-1.12.1-1.21.1-neoforge.jar')
 }
 
 tasks.withType(JavaCompile).configureEach {

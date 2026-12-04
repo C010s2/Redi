@@ -227,13 +227,17 @@ public final class AgentFlatScreen extends Screen {
         // 手机机身:直接复用 mcphone 的 PhoneChassis(带玩家已装皮肤/状态栏/导航条),
         // 与手机全屏模式观感一致。几何同 PhoneScreen.render(反编译 330-331 行):
         // phoneLeft=(width-136)/2+8、phoneTop=(height-216)/2+8,屏幕 120x176,内容从 +10 起。
-        com.november.mcphone.core.client.PhoneChassis.drawFrame(guiGraphics, bodyX, bodyY);
-        com.november.mcphone.core.client.PhoneChassis.drawScreenBackground(guiGraphics, bodyX, bodyY);
-        com.november.mcphone.core.client.PhoneChassis.drawStatusBar(guiGraphics, font, bodyX, bodyY);
+        var metrics = com.november.mcphone.core.client.DeviceMetrics.PHONE;
+        com.november.mcphone.core.client.PhoneChassis.drawFrame(guiGraphics, bodyX, bodyY,
+                metrics.screenW(), metrics.screenH(), metrics);
+        com.november.mcphone.core.client.PhoneChassis.drawScreenBackground(guiGraphics, bodyX, bodyY,
+                metrics.screenW(), metrics.screenH());
+        com.november.mcphone.core.client.PhoneChassis.drawStatusBar(guiGraphics, font, bodyX, bodyY, metrics);
         renderVanillaPanel(guiGraphics, chatX, chatY, SCREEN_W, SCREEN_H, mouseX, mouseY, partialTick,
                 inHistory ? history::render
                         : inSettings ? settings::render : chat::render);
-        com.november.mcphone.core.client.PhoneChassis.drawNavBar(guiGraphics, font, bodyX, bodyY, mouseX, mouseY);
+        com.november.mcphone.core.client.PhoneChassis.drawNavBar(guiGraphics, font, bodyX, bodyY,
+                metrics, mouseX, mouseY);
 
         // 左列展开/收起按钮(MC 原版样式,手动绘制:自定义 render 不走 super.render)
         if (collapseBtn != null) {
@@ -332,7 +336,8 @@ public final class AgentFlatScreen extends Screen {
         // 手机导航栏(◁ 返回 / ○ 主屏 / □ 多任务):◁ 与 ○ = 收起平铺回桌面,□ 无动作。
         // 注意 hitTestNavBar 在导航区外返回 NavButton.NONE(非 null!),必须显式排除,
         // 否则全屏所有点击都会被这里吞掉。
-        var nav = com.november.mcphone.core.client.PhoneChassis.hitTestNavBar(mouseX, mouseY, chatX, chatY);
+        var nav = com.november.mcphone.core.client.PhoneChassis.hitTestNavBar(mouseX, mouseY, chatX, chatY,
+                com.november.mcphone.core.client.DeviceMetrics.PHONE);
         if (nav != null && nav != com.november.mcphone.core.client.PhoneChassis.NavButton.NONE) {
             com.redi.RediMod.LOGGER.info("[redi] 导航栏点击: {}", nav);
             if (nav == com.november.mcphone.core.client.PhoneChassis.NavButton.BACK

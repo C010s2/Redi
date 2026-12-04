@@ -45,6 +45,6 @@ requests that would require changing dead code are refused.
 [[dependencies.redi]]
     modId="mcphone"
     type="required"
-    versionRange="[1.8.20,)"
+    versionRange="[1.12.1,)"
     ordering="AFTER"
     side="BOTH"
