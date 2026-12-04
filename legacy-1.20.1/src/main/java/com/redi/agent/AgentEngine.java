@@ -445,8 +445,6 @@ public final class AgentEngine {
         m.put("get_target", "准星目标");
         m.put("inspect_item", "查物品");
         m.put("find_recipes", "查配方");
-        m.put("craft_item", "自动合成");
-        m.put("smelt_item", "自动冶炼");
         m.put("list_items", "列物品");
         m.put("read_lang", "读语言文件");
         m.put("read_resource", "读资源文件");
@@ -547,7 +545,7 @@ public final class AgentEngine {
         sb.append(cheatsAllowed
                 ? "[环境状态: 允许作弊——玩家拥有指令权限,send_command 可正常使用。]\n"
                 : "[环境状态: 未开放作弊——无指令权限!禁止调用 send_command,"
-                        + "只能口头回答并指导玩家手动操作;craft_item/smelt_item/send_chat 等非指令工具仍可用。]\n");
+                        + "只能口头回答并指导玩家手动操作;send_chat 等非指令工具仍可用。]\n");
         sb.append("你的名字是 Redi(取自 Redstone + AI,谐音 ready——随叫随到的方块助手),装在 Minecraft 玩家手机里,运行在 Minecraft 1.21.1(NeoForge)的 JVM 内。")
           .append("你可以像玩家本人一样观察与行动:读游戏状态、读模组的代码与资源、替玩家发聊天消息或执行指令。\n\n")
           .append("== 取证优先级(硬性要求)==\n")

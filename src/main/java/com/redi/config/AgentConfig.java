@@ -42,6 +42,9 @@ public final class AgentConfig {
     public String proxyHost = "";
     public int proxyPort = 0;
 
+    /** 联网搜索使用的 Bing 版本:"cn"(国内版,默认)或 "global"(国际版,需代理)。 */
+    public String searchEngine = "cn";
+
     public static AgentConfig get() {
         return INSTANCE;
     }

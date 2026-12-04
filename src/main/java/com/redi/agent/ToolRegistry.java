@@ -2,7 +2,6 @@ package com.redi.agent;
 
 import com.google.gson.JsonObject;
 import com.redi.tools.CommandUsageTool;
-import com.redi.tools.CraftItemTool;
 import com.redi.tools.FindRecipesTool;
 import com.redi.tools.GetTargetTool;
 import com.redi.tools.GuidebookTool;
@@ -19,7 +18,6 @@ import com.redi.tools.ReadLangTool;
 import com.redi.tools.ReadResourceTool;
 import com.redi.tools.SendChatTool;
 import com.redi.tools.SendCommandTool;
-import com.redi.tools.SmeltItemTool;
 import com.redi.tools.WebReadTool;
 import com.redi.tools.WebSearchTool;
 import net.neoforged.fml.ModList;
@@ -71,8 +69,6 @@ public final class ToolRegistry {
             Map.entry("image_matrix", Tier.LOCAL),
             Map.entry("web_search", Tier.WEB),
             Map.entry("web_read", Tier.WEB),
-            Map.entry("craft_item", Tier.ACTION),
-            Map.entry("smelt_item", Tier.ACTION),
             Map.entry("send_chat", Tier.ACTION),
             Map.entry("send_command", Tier.ACTION));
 

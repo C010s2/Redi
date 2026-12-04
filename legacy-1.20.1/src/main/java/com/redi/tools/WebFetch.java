@@ -5,19 +5,18 @@ import com.redi.config.AgentConfig;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * web_search / web_read 共用的只读 HTTP 抓取与 HTML→文本辅助。
  * 只发 GET,从不携带本地数据;代理取设置页 proxyHost/proxyPort,
- * 未配置时直连,直连失败再试本机 127.0.0.1:7897(玩家环境常见的本地代理端口)。
+ * 未配置时直连,失败再试本机 127.0.0.1:7897(玩家环境常见的本地代理端口)。
  */
 final class WebFetch {
 
@@ -36,42 +35,76 @@ final class WebFetch {
         }
     }
 
-    private static HttpClient client(boolean viaProxy) {
+    private static InetSocketAddress proxyAddress() {
+        AgentConfig cfg = AgentConfig.get();
+        if (cfg.proxyHost != null && !cfg.proxyHost.isBlank() && cfg.proxyPort > 0) {
+            return new InetSocketAddress(cfg.proxyHost, cfg.proxyPort);
+        }
+        return new InetSocketAddress("127.0.0.1", 7897);
+    }
+
+    private static HttpClient client(InetSocketAddress proxy) {
         HttpClient.Builder cb = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NORMAL);
-        if (viaProxy) {
-            cb.proxy(ProxySelector.of(new InetSocketAddress("127.0.0.1", 7897)));
+        if (proxy != null) {
+            cb.proxy(ProxySelector.of(proxy));
         }
         return cb.build();
     }
 
-    /** 依次尝试:设置里的代理(若配)→ 直连 → 127.0.0.1:7897;全失败抛最后一个异常。 */
     static String get(String url, int timeoutSeconds) throws Exception {
+        return get(url, timeoutSeconds, Map.of(), false);
+    }
+
+    /**
+     * 依次尝试:优先代理 / 直连 / 本机 7897;全失败抛最后一个异常。
+     *
+     * @param extraHeaders 额外请求头(如 Cookie / Accept-Language)
+     * @param preferProxy  true 时先走代理(国际站点/Bing 国际版)
+     */
+    static String get(String url, int timeoutSeconds, Map<String, String> extraHeaders, boolean preferProxy)
+            throws Exception {
         AgentConfig cfg = AgentConfig.get();
-        Exception last = null;
-        boolean[] attempts = new boolean[2];
-        attempts[0] = false;
-        attempts[1] = true;
-        if (cfg.proxyHost != null && !cfg.proxyHost.isBlank() && cfg.proxyPort > 0) {
-            attempts = new boolean[]{true, false, true}; // 配了代理:先配置代理再 7897(直连多半不通)
+        boolean configured = cfg.proxyHost != null && !cfg.proxyHost.isBlank() && cfg.proxyPort > 0;
+        InetSocketAddress configuredProxy = configured ? proxyAddress() : null;
+        InetSocketAddress fallbackProxy = new InetSocketAddress("127.0.0.1", 7897);
+
+        java.util.List<InetSocketAddress> attempts = new java.util.ArrayList<>();
+        if (preferProxy) {
+            attempts.add(configuredProxy != null ? configuredProxy : fallbackProxy);
+            attempts.add(null);
+            if (configuredProxy != null) attempts.add(fallbackProxy);
+        } else if (configured) {
+            attempts.add(configuredProxy);
+            attempts.add(null);
+            attempts.add(fallbackProxy);
+        } else {
+            attempts.add(null);
+            attempts.add(fallbackProxy);
         }
-        for (boolean viaProxy : attempts) {
+
+        Exception last = null;
+        for (InetSocketAddress proxy : attempts) {
             try {
-                HttpRequest req = HttpRequest.newBuilder()
+                HttpRequest.Builder rb = HttpRequest.newBuilder()
                         .uri(URI.create(url))
                         .timeout(Duration.ofSeconds(Math.max(3, timeoutSeconds)))
                         .header("User-Agent",
-                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
+                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0")
+                        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                         .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
-                        .GET()
-                        .build();
-                HttpResponse<String> resp = client(viaProxy)
-                        .send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                        .GET();
+                for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
+                    rb.header(e.getKey(), e.getValue());
+                }
+                HttpResponse<String> resp = client(proxy)
+                        .send(rb.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                     return resp.body();
                 }
-                last = new Exception("HTTP " + resp.statusCode() + (viaProxy ? "(经代理)" : "(直连)"));
+                last = new Exception("HTTP " + resp.statusCode()
+                        + (proxy == null ? "(直连)" : "(经代理 " + proxy + ")"));
             } catch (Exception e) {
                 last = e;
             }
@@ -79,39 +112,10 @@ final class WebFetch {
         throw last != null ? last : new Exception("请求失败");
     }
 
-    // ---------------- Bing 网页搜索 ----------------
-
-    private static final java.util.regex.Pattern BING_LI = java.util.regex.Pattern
-            .compile("<li class=\"b_algo\".*?</li>", java.util.regex.Pattern.DOTALL);
-    private static final java.util.regex.Pattern BING_A = java.util.regex.Pattern
-            .compile("<h2[^>]*>\\s*<a[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>", java.util.regex.Pattern.DOTALL);
-    private static final java.util.regex.Pattern BING_P = java.util.regex.Pattern
-            .compile("<p[^>]*>(.*?)</p>", java.util.regex.Pattern.DOTALL);
-
-    /** Bing 搜索(google/ddg 在无代理环境基本不可达,必应对直连最友好),返回去重结果。 */
-    static List<Hit> search(String query, int limit) throws Exception {
-        String url = "https://www.bing.com/search?q="
-                + URLEncoder.encode(query, StandardCharsets.UTF_8) + "&setlang=zh-hans&count=20";
-        String html = get(url, 15);
-        List<Hit> out = new ArrayList<>();
-        var li = BING_LI.matcher(html);
-        while (li.find() && out.size() < limit) {
-            String block = li.group();
-            var a = BING_A.matcher(block);
-            if (!a.find()) continue;
-            String u = a.group(1);
-            String title = stripTags(a.group(2));
-            var p = BING_P.matcher(block);
-            String snippet = p.find() ? stripTags(p.group(1)) : "";
-            if (u.startsWith("/")) continue; // 站内跳转丢弃
-            out.add(new Hit(title, u, snippet));
-        }
-        return out;
-    }
-
     // ---------------- HTML → 纯文本 ----------------
 
     static String stripTags(String html) {
+        if (html == null) return "";
         String s = html.replaceAll("(?is)<(script|style|noscript|svg|head)[^>]*>.*?</\\1>", " ");
         s = s.replaceAll("(?is)<!--.*?-->", " ");
         s = s.replaceAll("(?i)<br\\s*/?>", "\n");
@@ -119,10 +123,48 @@ final class WebFetch {
         s = s.replaceAll("<[^>]+>", " ");
         s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
                 .replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
-                .replace("&apos;", "'").replace("&mdash;", "—").replace("&middot;", "·");
+                .replace("&apos;", "'").replace("&mdash;", "—").replace("&middot;", "·")
+                .replace("&#x27;", "'").replace("&#x2F;", "/");
+        // 数字实体(中文站点常见)
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("&#(\\d+);").matcher(s);
+        StringBuilder decoded = new StringBuilder();
+        while (m.find()) {
+            try {
+                m.appendReplacement(decoded, java.util.regex.Matcher.quoteReplacement(
+                        new String(Character.toChars(Integer.parseInt(m.group(1))))));
+            } catch (Exception e) {
+                m.appendReplacement(decoded, "");
+            }
+        }
+        m.appendTail(decoded);
+        s = decoded.toString();
         s = s.replaceAll("[ \\t\\x0B\\f\\r]+", " ");
         s = s.replaceAll(" ?\\n ?", "\n");
         s = s.replaceAll("\n{3,}", "\n\n");
         return s.trim();
+    }
+
+    /** 严格去标签(保留 <strong> 内文字紧邻,不插空格),用于 Bing 标题/摘要清洗。 */
+    static String cleanInline(String html) {
+        if (html == null) return "";
+        String s = html.replaceAll("<[^>]+>", "");
+        s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
+                .replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
+                .replace("&apos;", "'").replace("&mdash;", "—").replace("&middot;", "·")
+                .replace("&#x27;", "'");
+        return s.replaceAll("\\s+", " ").trim();
+    }
+
+    /** 当前百度/必应常见 k=v 表单编码(GET)。 */
+    static String urlEncode(String s) {
+        return java.net.URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    static Map<String, String> headers(String... kv) {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            m.put(kv[i], kv[i + 1]);
+        }
+        return m;
     }
 }
