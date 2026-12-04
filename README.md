@@ -1,7 +1,7 @@
 # Redi
 
 > 装在 [MCphone](https://github.com/november521/mcphone) 手机里的 AI 助手扩展模组
-> Minecraft 1.21.1 · NeoForge 21.1.249
+> Minecraft 1.21.1 · NeoForge 21.1.249 ｜ Minecraft 1.20.1 · Forge 47.4.0+
 
 一款基于 MCphone 实现的扩展 App,给 MC 装上一个超强的 Agent 工具——
 在游戏手机里装一个真正能干活的 AI 助手:用自然语言描述任务,Redi 自己规划步骤,
@@ -25,17 +25,17 @@
 
 ## 前置要求
 
-| 依赖 | 版本 | 说明 |
-|---|---|---|
-| Minecraft | 1.21.1 | |
-| NeoForge | 21.1.249 | |
-| [MCphone](https://github.com/november521/mcphone) | 1.8.20+ | 必需前置(手机本体) |
-| LLM API Key | — | 任一 OpenAI 兼容接口(服务商预设已内置) |
+| 平台 | Minecraft | 加载器 | MCphone | Redi 包 |
+|---|---|---|---|---|
+| 现代版 | 1.21.1 | NeoForge 21.1.249 | 1.8.20+ | `release/Redi-1.21.1-1.6.2.jar` |
+| 经典版 | 1.20.1 | Forge 47.4.0+ | 1.12.1+ | `release/Redi-1.20.1-1.6.2.jar` |
+
+LLM API Key 为必需项:任一 OpenAI 兼容接口(服务商预设已内置),也可用 Anthropic 兼容接口。
 
 ## 安装
 
-1. 安装 NeoForge 1.21.1 与 MCphone 1.8.20+
-2. 将 `release/Redi-1.21.1-1.0.0.jar` 放入 `mods/` 文件夹
+1. 按上表安装对应加载器与 MCphone(1.20.1 必须是 `mcphone-*-1.20.1-forge.jar`);
+2. 将对应平台的 Redi jar 放入 `mods/` 文件夹;
 3. 启动游戏,打开手机中的 **Redi** → 右上角 ⚙ 进入设置:
    - 选择服务商预设 → 填入 API Key → 点「获取模型」选择模型 → 测试连接
 
@@ -55,10 +55,18 @@
 
 ## 开发
 
+仓库根目录是 1.21.1 NeoForge 工程,`legacy-1.20.1/` 是 1.20.1 Forge 工程(独立 Gradle 构建):
+
 ```bash
-./gradlew build      # 构建 jar(输出 build/libs/)
-./gradlew runClient  # 开发运行(需 Java 21)
+# 1.21.1 / NeoForge(Java 21)
+./gradlew build
+
+# 1.20.1 / Forge(Java 17;内含 mcphone-1.12.1 编译期依赖)
+cd legacy-1.20.1
+./gradlew build
 ```
+
+两个工程的 `build/libs/` 都会产出可直接放进 `mods/` 的 jar(已 reobf 为 Forge 生产名)。
 
 ## 许可
 
